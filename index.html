@@ -24,7 +24,7 @@
     .panel { padding: 22px; }
     .panel h2, .results h2 { margin: 0 0 18px; font-size: 1.05rem; }
     label.field { display: block; margin: 16px 0 8px; color: #c8d0e3; font-size: .83rem; font-weight: 650; }
-    input[type="text"], input[type="number"] { width: 100%; padding: 11px 12px; border: 1px solid #35415a; border-radius: 9px; background: #0d1425; color: #f8fafc; font: inherit; outline: none; }
+    input[type="text"], input[type="number"], select { width: 100%; padding: 11px 12px; border: 1px solid #35415a; border-radius: 9px; background: #0d1425; color: #f8fafc; font: inherit; outline: none; }
     input:focus-visible, button:focus-visible { outline: 2px solid #f0b90b; outline-offset: 2px; }
     .interval-head { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 10px; }
     .interval-head label { color: #c8d0e3; font-size: .83rem; font-weight: 650; }
@@ -44,9 +44,8 @@
     .status { margin: 18px 0 0; line-height: 1.5; }
     .status.error { color: #ff9a9a; }
     .download { padding: 9px 12px; border: 1px solid #74600e; border-radius: 8px; background: #25210f; color: #ffe28a; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
-    .download:disabled { display: none; }
     .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
-    .summary-card { padding: 13px; border: 1px solid #29344a; border-radius: 10px; background: #10182a; }
+    .summary-card { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 13px; border: 1px solid #29344a; border-radius: 10px; background: #10182a; }
     .summary-card strong { display: block; margin-bottom: 5px; color: #f0b90b; font-size: .86rem; }
     .summary-card span { color: #aab4cf; font-size: .76rem; }
     footer { margin-top: 18px; color: #77839b; font-size: .75rem; line-height: 1.55; }
@@ -58,7 +57,7 @@
     <header>
       <div class="eyebrow">USDⓈ-M perpetual &amp; futures</div>
       <h1>Binance Futures Data</h1>
-      <p class="intro">Fetch historical candlesticks for the markets and timeframes you need. Choose 1h, 4h, 1d—or select all supported intervals—in the settings panel.</p>
+      <p class="intro">Fetch historical candlesticks for the markets and timeframes you need. Choose the last year of 15m, 1h, and 4h candles, then download each timeframe separately.</p>
     </header>
 
     <div class="layout">
@@ -67,21 +66,27 @@
         <label class="field" for="symbol">Futures symbol</label>
         <input id="symbol" type="text" value="BTCUSDT" autocomplete="off" spellcheck="false" aria-describedby="symbol-hint">
         <p id="symbol-hint" class="fine-print">Enter a USDⓈ-M Futures symbol, for example BTCUSDT or ETHUSDT.</p>
-        <label class="field" for="limit">Candles per timeframe</label>
-        <input id="limit" type="number" value="500" min="1" max="1500" inputmode="numeric">
+        <label class="field" for="range">Date range</label>
+        <select id="range">
+          <option value="year" selected>Last 1 year</option>
+          <option value="custom">Custom candle count (up to 1,500)</option>
+        </select>
+        <div id="custom-limit" hidden>
+          <label class="field" for="limit">Candles per timeframe</label>
+          <input id="limit" type="number" value="500" min="1" max="1500" inputmode="numeric">
+        </div>
         <div class="interval-head">
           <label>Timeframes</label>
           <div><button class="text-button" id="select-all" type="button">Select all</button><span aria-hidden="true" style="color:#58647c"> · </span><button class="text-button" id="clear-all" type="button">Clear</button></div>
         </div>
         <div class="intervals" id="intervals" role="group" aria-label="Select candle timeframes"></div>
         <button id="fetch" class="primary" type="button">Fetch data</button>
-        <p class="fine-print">Public Binance market data only. No API key is needed. Maximum 1,500 candles per timeframe.</p>
+        <p class="fine-print">Public Binance market data only. No API key is needed. One-year downloads are fetched in multiple requests.</p>
       </section>
 
       <section class="results" aria-labelledby="results-title" aria-live="polite">
         <div class="results-top">
-          <div><h2 id="results-title">Results</h2><div class="subtext">CSV includes candle timestamps, OHLC prices, volume, and trade counts.</div></div>
-          <button id="download" class="download" type="button" disabled>Download CSV</button>
+          <div><h2 id="results-title">Results</h2><div class="subtext">Each selected timeframe is available as a separate CSV.</div></div>
         </div>
         <p id="status" class="status">Choose your settings and fetch data to get started.</p>
         <div id="summary" class="summary"></div>
@@ -93,16 +98,13 @@
   <script>
     const intervals = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"];
     const intervalContainer = document.getElementById("intervals");
-    const selectedData = [];
-    let csvContent = "";
-
     for (const interval of intervals) {
       const label = document.createElement("label");
       label.className = "interval";
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.value = interval;
-      checkbox.checked = ["1h", "4h", "1d"].includes(interval);
+      checkbox.checked = ["15m", "1h", "4h"].includes(interval);
       const text = document.createElement("span");
       text.textContent = interval;
       label.append(checkbox, text);
@@ -125,27 +127,79 @@
       return new Date(milliseconds).toISOString();
     }
 
-    async function fetchInterval(symbol, interval, limit) {
-      const url = new URL("https://fapi.binance.com/fapi/v1/klines");
-      url.search = new URLSearchParams({ symbol, interval, limit: String(limit) });
-      const response = await fetch(url);
-      const payload = await response.json();
-      if (!response.ok) {
-        const detail = payload && payload.msg ? payload.msg : `HTTP ${response.status}`;
-        throw new Error(`${interval}: ${detail}`);
+    async function fetchInterval(symbol, interval, range, limit) {
+      const maxPerRequest = 1500;
+      const candles = [];
+      let startTime = null;
+      let endTime = null;
+      if (range === "year") {
+        const yearAgo = new Date();
+        yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
+        startTime = yearAgo.getTime();
+        endTime = Date.now();
       }
-      if (!Array.isArray(payload)) throw new Error(`${interval}: Unexpected response from Binance.`);
-      return payload;
+
+      while (range === "year" ? startTime <= endTime : candles.length < limit) {
+        const requestLimit = range === "year"
+          ? maxPerRequest
+          : Math.min(maxPerRequest, limit - candles.length);
+        const params = new URLSearchParams({
+          symbol,
+          interval,
+          limit: String(requestLimit)
+        });
+        if (startTime !== null) params.set("startTime", String(startTime));
+        if (endTime !== null) params.set("endTime", String(endTime));
+
+        const response = await fetch(`https://fapi.binance.com/fapi/v1/klines?${params}`);
+        const payload = await response.json();
+        if (!response.ok) {
+          const detail = payload && payload.msg ? payload.msg : `HTTP ${response.status}`;
+          throw new Error(`${interval}: ${detail}`);
+        }
+        if (!Array.isArray(payload)) throw new Error(`${interval}: Unexpected response from Binance.`);
+        if (payload.length === 0) break;
+
+        candles.push(...payload);
+        if (range !== "year" || payload.length < requestLimit) break;
+
+        const nextStartTime = Number(payload[payload.length - 1][6]) + 1;
+        if (nextStartTime <= startTime) {
+          throw new Error(`${interval}: Binance returned candles without advancing the date range.`);
+        }
+        startTime = nextStartTime;
+      }
+      return candles;
+    }
+
+    function makeCsv(symbol, interval, candles) {
+      const rows = [["symbol", "timeframe", "open_time_utc", "open", "high", "low", "close", "volume", "close_time_utc", "quote_asset_volume", "trade_count", "taker_buy_base_volume", "taker_buy_quote_volume"]];
+      for (const candle of candles) {
+        rows.push([symbol, interval, formatTime(candle[0]), candle[1], candle[2], candle[3], candle[4], candle[5], formatTime(candle[6]), candle[7], candle[8], candle[9], candle[10]]);
+      }
+      return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    }
+
+    function downloadCsv(symbol, interval, range, content) {
+      const blob = new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${symbol}-${interval}-${range === "year" ? "1year" : "custom"}-klines.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
     }
 
     document.getElementById("fetch").addEventListener("click", async () => {
       const symbol = document.getElementById("symbol").value.trim().toUpperCase();
+      const range = document.getElementById("range").value;
       const limitInput = document.getElementById("limit");
       const limit = Number(limitInput.value);
       const selected = [...intervalContainer.querySelectorAll("input:checked")].map((input) => input.value);
       const status = document.getElementById("status");
       const button = document.getElementById("fetch");
-      const download = document.getElementById("download");
       const summary = document.getElementById("summary");
 
       if (!/^[A-Z0-9]{2,30}$/.test(symbol)) {
@@ -153,7 +207,7 @@
         status.textContent = "Enter a valid symbol using letters and numbers, such as BTCUSDT.";
         return;
       }
-      if (!Number.isInteger(limit) || limit < 1 || limit > 1500) {
+      if (range === "custom" && (!Number.isInteger(limit) || limit < 1 || limit > 1500)) {
         status.className = "status error";
         status.textContent = "Candle count must be a whole number between 1 and 1,500.";
         limitInput.focus();
@@ -166,33 +220,37 @@
       }
 
       button.disabled = true;
-      download.disabled = true;
       summary.replaceChildren();
-      csvContent = "";
       status.className = "status";
-      status.textContent = `Fetching ${selected.length} timeframe${selected.length === 1 ? "" : "s"} for ${symbol}…`;
+      status.textContent = `Fetching ${range === "year" ? "the last year" : `${limit} candles`} for ${symbol}…`;
 
       try {
         const results = await Promise.all(selected.map(async (interval) => ({
           interval,
-          candles: await fetchInterval(symbol, interval, limit)
+          candles: await fetchInterval(symbol, interval, range, limit)
         })));
-        const rows = [["symbol", "timeframe", "open_time_utc", "open", "high", "low", "close", "volume", "close_time_utc", "quote_asset_volume", "trade_count", "taker_buy_base_volume", "taker_buy_quote_volume"]];
-        for (const { interval, candles } of results) {
-          for (const candle of candles) {
-            rows.push([symbol, interval, formatTime(candle[0]), candle[1], candle[2], candle[3], candle[4], candle[5], formatTime(candle[6]), candle[7], candle[8], candle[9], candle[10]]);
-          }
+        const resultsData = results.map(({ interval, candles }) => ({
+          interval,
+          candles,
+          csv: makeCsv(symbol, interval, candles)
+        }));
+        for (const result of resultsData) {
           const card = document.createElement("div");
           card.className = "summary-card";
           const title = document.createElement("strong");
-          title.textContent = interval;
+          title.textContent = result.interval;
           const detail = document.createElement("span");
-          detail.textContent = `${candles.length.toLocaleString()} candles`;
-          card.append(title, detail);
+          detail.textContent = `${result.candles.length.toLocaleString()} candles`;
+          const downloadButton = document.createElement("button");
+          downloadButton.className = "download";
+          downloadButton.type = "button";
+          downloadButton.textContent = `Download ${result.interval} CSV`;
+          downloadButton.addEventListener("click", () => {
+            downloadCsv(symbol, result.interval, range, result.csv);
+          });
+          card.append(title, detail, downloadButton);
           summary.append(card);
         }
-        csvContent = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-        download.disabled = false;
         status.textContent = `Fetched ${results.reduce((total, result) => total + result.candles.length, 0).toLocaleString()} candles across ${results.length} timeframe${results.length === 1 ? "" : "s"}.`;
       } catch (error) {
         status.className = "status error";
@@ -202,18 +260,8 @@
       }
     });
 
-    document.getElementById("download").addEventListener("click", () => {
-      if (!csvContent) return;
-      const blob = new Blob(["\uFEFF", csvContent], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      const symbol = document.getElementById("symbol").value.trim().toUpperCase();
-      link.href = url;
-      link.download = `${symbol}-futures-klines.csv`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+    document.getElementById("range").addEventListener("change", (event) => {
+      document.getElementById("custom-limit").hidden = event.target.value !== "custom";
     });
   </script>
 </body>
