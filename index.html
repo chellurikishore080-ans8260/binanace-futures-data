@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Binance Futures Data</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1020;
+      color: #eef2ff;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 15% 0%, #172554 0, transparent 38%), #0b1020; }
+    main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 52px 0 64px; }
+    .eyebrow { color: #f0b90b; font-size: .75rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.045em; }
+    .intro { margin: 0; max-width: 680px; color: #aab4cf; line-height: 1.65; }
+    .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; margin-top: 32px; align-items: start; }
+    .panel, .results { border: 1px solid #27324a; border-radius: 16px; background: rgb(17 24 39 / 88%); box-shadow: 0 18px 50px rgb(0 0 0 / 18%); }
+    .panel { padding: 22px; }
+    .panel h2, .results h2 { margin: 0 0 18px; font-size: 1.05rem; }
+    label.field { display: block; margin: 16px 0 8px; color: #c8d0e3; font-size: .83rem; font-weight: 650; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 11px 12px; border: 1px solid #35415a; border-radius: 9px; background: #0d1425; color: #f8fafc; font: inherit; outline: none; }
+    input:focus-visible, button:focus-visible { outline: 2px solid #f0b90b; outline-offset: 2px; }
+    .interval-head { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 10px; }
+    .interval-head label { color: #c8d0e3; font-size: .83rem; font-weight: 650; }
+    .text-button { padding: 3px 0; border: 0; background: transparent; color: #f0b90b; font: inherit; font-size: .78rem; cursor: pointer; }
+    .intervals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .interval { display: flex; gap: 7px; align-items: center; min-height: 38px; padding: 8px; border: 1px solid #29344a; border-radius: 8px; background: #10182a; color: #dce4f6; font-size: .8rem; cursor: pointer; }
+    .interval:has(input:checked) { border-color: #b98f0c; background: #2a2514; }
+    .interval input { margin: 0; accent-color: #f0b90b; }
+    .primary { width: 100%; margin-top: 22px; padding: 12px 15px; border: 0; border-radius: 9px; background: #f0b90b; color: #171717; font: inherit; font-weight: 800; cursor: pointer; }
+    .primary:hover { background: #ffd447; }
+    .primary:disabled { opacity: .65; cursor: wait; }
+    .fine-print { margin: 12px 0 0; color: #8792aa; font-size: .75rem; line-height: 1.5; }
+    .results { min-height: 250px; padding: 22px; }
+    .results-top { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+    .results h2 { margin-bottom: 5px; }
+    .subtext, .status { color: #9aa6bf; font-size: .83rem; }
+    .status { margin: 18px 0 0; line-height: 1.5; }
+    .status.error { color: #ff9a9a; }
+    .download { padding: 9px 12px; border: 1px solid #74600e; border-radius: 8px; background: #25210f; color: #ffe28a; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .download:disabled { display: none; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
+    .summary-card { padding: 13px; border: 1px solid #29344a; border-radius: 10px; background: #10182a; }
+    .summary-card strong { display: block; margin-bottom: 5px; color: #f0b90b; font-size: .86rem; }
+    .summary-card span { color: #aab4cf; font-size: .76rem; }
+    footer { margin-top: 18px; color: #77839b; font-size: .75rem; line-height: 1.55; }
+    @media (max-width: 760px) { main { padding-top: 34px; } .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">USDⓈ-M perpetual &amp; futures</div>
+      <h1>Binance Futures Data</h1>
+      <p class="intro">Fetch historical candlesticks for the markets and timeframes you need. Choose 1h, 4h, 1d—or select all supported intervals—in the settings panel.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="settings-title">
+        <h2 id="settings-title">Data settings</h2>
+        <label class="field" for="symbol">Futures symbol</label>
+        <input id="symbol" type="text" value="BTCUSDT" autocomplete="off" spellcheck="false" aria-describedby="symbol-hint">
+        <p id="symbol-hint" class="fine-print">Enter a USDⓈ-M Futures symbol, for example BTCUSDT or ETHUSDT.</p>
+        <label class="field" for="limit">Candles per timeframe</label>
+        <input id="limit" type="number" value="500" min="1" max="1500" inputmode="numeric">
+        <div class="interval-head">
+          <label>Timeframes</label>
+          <div><button class="text-button" id="select-all" type="button">Select all</button><span aria-hidden="true" style="color:#58647c"> · </span><button class="text-button" id="clear-all" type="button">Clear</button></div>
+        </div>
+        <div class="intervals" id="intervals" role="group" aria-label="Select candle timeframes"></div>
+        <button id="fetch" class="primary" type="button">Fetch data</button>
+        <p class="fine-print">Public Binance market data only. No API key is needed. Maximum 1,500 candles per timeframe.</p>
+      </section>
+
+      <section class="results" aria-labelledby="results-title" aria-live="polite">
+        <div class="results-top">
+          <div><h2 id="results-title">Results</h2><div class="subtext">CSV includes candle timestamps, OHLC prices, volume, and trade counts.</div></div>
+          <button id="download" class="download" type="button" disabled>Download CSV</button>
+        </div>
+        <p id="status" class="status">Choose your settings and fetch data to get started.</p>
+        <div id="summary" class="summary"></div>
+      </section>
+    </div>
+    <footer>Data is requested directly from Binance when you click Fetch data. Availability may vary by region. This dashboard is for market-data access only, not trading or financial advice.</footer>
+  </main>
+
+  <script>
+    const intervals = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"];
+    const intervalContainer = document.getElementById("intervals");
+    const selectedData = [];
+    let csvContent = "";
+
+    for (const interval of intervals) {
+      const label = document.createElement("label");
+      label.className = "interval";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = interval;
+      checkbox.checked = ["1h", "4h", "1d"].includes(interval);
+      const text = document.createElement("span");
+      text.textContent = interval;
+      label.append(checkbox, text);
+      intervalContainer.append(label);
+    }
+
+    document.getElementById("select-all").addEventListener("click", () => {
+      intervalContainer.querySelectorAll("input").forEach((input) => { input.checked = true; });
+    });
+    document.getElementById("clear-all").addEventListener("click", () => {
+      intervalContainer.querySelectorAll("input").forEach((input) => { input.checked = false; });
+    });
+
+    function csvCell(value) {
+      const text = String(value ?? "");
+      return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    }
+
+    function formatTime(milliseconds) {
+      return new Date(milliseconds).toISOString();
+    }
+
+    async function fetchInterval(symbol, interval, limit) {
+      const url = new URL("https://fapi.binance.com/fapi/v1/klines");
+      url.search = new URLSearchParams({ symbol, interval, limit: String(limit) });
+      const response = await fetch(url);
+      const payload = await response.json();
+      if (!response.ok) {
+        const detail = payload && payload.msg ? payload.msg : `HTTP ${response.status}`;
+        throw new Error(`${interval}: ${detail}`);
+      }
+      if (!Array.isArray(payload)) throw new Error(`${interval}: Unexpected response from Binance.`);
+      return payload;
+    }
+
+    document.getElementById("fetch").addEventListener("click", async () => {
+      const symbol = document.getElementById("symbol").value.trim().toUpperCase();
+      const limitInput = document.getElementById("limit");
+      const limit = Number(limitInput.value);
+      const selected = [...intervalContainer.querySelectorAll("input:checked")].map((input) => input.value);
+      const status = document.getElementById("status");
+      const button = document.getElementById("fetch");
+      const download = document.getElementById("download");
+      const summary = document.getElementById("summary");
+
+      if (!/^[A-Z0-9]{2,30}$/.test(symbol)) {
+        status.className = "status error";
+        status.textContent = "Enter a valid symbol using letters and numbers, such as BTCUSDT.";
+        return;
+      }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1500) {
+        status.className = "status error";
+        status.textContent = "Candle count must be a whole number between 1 and 1,500.";
+        limitInput.focus();
+        return;
+      }
+      if (selected.length === 0) {
+        status.className = "status error";
+        status.textContent = "Select at least one timeframe.";
+        return;
+      }
+
+      button.disabled = true;
+      download.disabled = true;
+      summary.replaceChildren();
+      csvContent = "";
+      status.className = "status";
+      status.textContent = `Fetching ${selected.length} timeframe${selected.length === 1 ? "" : "s"} for ${symbol}…`;
+
+      try {
+        const results = await Promise.all(selected.map(async (interval) => ({
+          interval,
+          candles: await fetchInterval(symbol, interval, limit)
+        })));
+        const rows = [["symbol", "timeframe", "open_time_utc", "open", "high", "low", "close", "volume", "close_time_utc", "quote_asset_volume", "trade_count", "taker_buy_base_volume", "taker_buy_quote_volume"]];
+        for (const { interval, candles } of results) {
+          for (const candle of candles) {
+            rows.push([symbol, interval, formatTime(candle[0]), candle[1], candle[2], candle[3], candle[4], candle[5], formatTime(candle[6]), candle[7], candle[8], candle[9], candle[10]]);
+          }
+          const card = document.createElement("div");
+          card.className = "summary-card";
+          const title = document.createElement("strong");
+          title.textContent = interval;
+          const detail = document.createElement("span");
+          detail.textContent = `${candles.length.toLocaleString()} candles`;
+          card.append(title, detail);
+          summary.append(card);
+        }
+        csvContent = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+        download.disabled = false;
+        status.textContent = `Fetched ${results.reduce((total, result) => total + result.candles.length, 0).toLocaleString()} candles across ${results.length} timeframe${results.length === 1 ? "" : "s"}.`;
+      } catch (error) {
+        status.className = "status error";
+        status.textContent = `Could not fetch data: ${error instanceof Error ? error.message : "Unexpected error."} Check the symbol, your network connection, or Binance regional availability.`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("download").addEventListener("click", () => {
+      if (!csvContent) return;
+      const blob = new Blob(["\uFEFF", csvContent], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const symbol = document.getElementById("symbol").value.trim().toUpperCase();
+      link.href = url;
+      link.download = `${symbol}-futures-klines.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

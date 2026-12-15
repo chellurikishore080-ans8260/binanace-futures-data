@@ -1,2 +1,19 @@
 # binanace-futures-data
-Binance Futures market data with selectable candle timeframes
+
+A small, browser-based dashboard for downloading Binance USDⓈ-M Futures candlestick (kline) data. Choose one or more intervals in the settings panel, including **1h**, **4h**, and **1d**, or select every supported interval.
+
+## Use
+
+Open `index.html` in a browser, enter a Futures symbol such as `BTCUSDT`, choose the candle count (up to 1,500 per interval), select timeframes, and click **Fetch data**. Download the result as one CSV containing all selected intervals.
+
+No API key or third-party JavaScript dependencies are needed. The dashboard reads public market data from Binance's USDⓈ-M Futures API (`https://fapi.binance.com/fapi/v1/klines`). Network availability and Binance regional restrictions apply.
+
+## Host on GitHub Pages
+
+In the repository's **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, then save. Open the published Pages URL after deployment.
+
+## Notes
+
+- Supported intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h`, `12h`, `1d`, `3d`, `1w`, and `1M`.
+- Data is fetched when requested; this repository does not store or continuously collect market data.
+- This project provides market data only and is not trading or financial advice.
